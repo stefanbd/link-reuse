@@ -44,15 +44,30 @@ Matching never guesses from an address's shape, such as a shared ID or one path 
 sandbox, a language or another tenant is a different page. Rules and learning are the only ways two different addresses
 match.
 
-Four formats need more than a regular expression and live in `extension/url-rules.js`:
+Three formats need more than a regular expression and live in `extension/url-rules.js`:
 
 - Google Maps place IDs
 - Snowflake account landing pages, which can focus an open Snowsight tab for the same account
 - Slack sign-in links, whose destination hint is used only to look up a tab; it is never trusted for sign-in or
   navigation
-- Microsoft Safe Links wrappers from Teams and Outlook, which look up the page they wrap, from other apps and on pages
-  alike. Without a match the wrapper itself opens, so Safe Links still checks the link. A navigation that starts at a
-  wrapper is learned as starting at the page it wraps, so a page that redirects onward is found next time too.
+
+### Link wrappers
+
+Some services hand out a link inside an address of their own, which checks or counts the click and then forwards to
+it: Microsoft Safe Links in Teams and Outlook, Google's `/url` (search results, Gmail, Docs), YouTube's `/redirect` and
+Facebook's `l.php`. Every click gets a new address, so no tab shows it and learning can't recognise it next time.
+
+`linkWrappers` in `extension/learning-policy.json` lists them: `{name, host, path, parameters}`, with `host` and `path`
+matched against the whole host and path as in site rules. A wrapper looks up the one web address its listed parameters
+hold, from other apps and on pages alike; two different ones are ambiguous, so neither is used. A wrapper inside a
+wrapper, such as an Outlook link pasted into Teams, is unwrapped too. Without a match the
+wrapper itself opens, so the service still checks or counts the click. A navigation that starts at a wrapper is learned
+as starting at the page it wraps, so a page that redirects onward is found next time too. Nothing an entry matches is
+ever learned; entries without parameters mark a service's other check and warning pages.
+
+Only listed wrappers count. A parameter holding an address isn't enough: a search, a share button, a translation or a
+sign-in page carries one without going there. Wrappers that keep one address per link, such as t.co, need no entry:
+learning recognises them after the first open.
 
 ## Learning
 
@@ -70,8 +85,8 @@ two selectors of one rule-identified resource (a Jira issue with and without `se
 never joins what a rule keeps apart. Restored records are checked against open
 tabs before use, once the browser lists a web page: a starting browser starts its extensions before it restores its
 windows, and then restores them all at once, so a new tab page alone isn't the restored session. Sign-in and
-authentication pages (`blockedPathSegments`, `blockedHostPrefixes`), Safe Links pages, addresses carrying tokens and
-private windows are never learned: a redirect through a sign-in page or a link check is a passing state, not where an
+authentication pages (`blockedPathSegments`, `blockedHostPrefixes`), link wrappers' pages, addresses carrying tokens
+and private windows are never learned: a redirect through a sign-in page or a link check is a passing state, not where an
 address leads. Nothing is synced.
 
 Private browsing is invisible to Link Reuse: its page scripts do nothing in a private window, and the background ignores

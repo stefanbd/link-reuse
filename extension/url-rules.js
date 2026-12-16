@@ -31,21 +31,30 @@ globalThis.linkReuseURLRules = (() => {
     return 4294967296 * (2097151 & h2) + (h1 >>> 0);
   }
 
-  function ruleIdentity(url, policy) {
+  // A policy's site rules and link wrappers, compiled once. An entry missing a field or with a bad expression is skipped.
+  function compiled(policy) {
     let rules = compiledPolicies.get(policy);
-    if (!rules) {
-      rules = (policy.identityRules ?? []).flatMap(rule => {
-        try {
-          if (!['name', 'host', 'path', 'identity'].every(key => typeof rule[key] === 'string' && rule[key])) return [];
-          const hostPattern = new RegExp('^(?:' + rule.host + ')$', 'i');
-          const pathPattern = new RegExp('^(?:' + rule.path + ')$');
-          return [{ ...rule, hostPattern, pathPattern }];
-        }
-        catch { return []; }
-      });
-      compiledPolicies.set(policy, rules);
-    }
-    for (const rule of rules) {
+    if (rules) return rules;
+    const text = value => typeof value === 'string' && value !== '';
+    const compile = (entries, valid) => (entries ?? []).flatMap(rule => {
+      try {
+        if (!text(rule.host) || !text(rule.path) || !valid(rule)) return [];
+        const hostPattern = new RegExp('^(?:' + rule.host + ')$', 'i');
+        const pathPattern = new RegExp('^(?:' + rule.path + ')$');
+        return [{ ...rule, hostPattern, pathPattern }];
+      }
+      catch { return []; }
+    });
+    rules = {
+      identity: compile(policy.identityRules, rule => text(rule.name) && text(rule.identity)),
+      wrappers: compile(policy.linkWrappers, rule => Array.isArray(rule.parameters) && rule.parameters.every(text)),
+    };
+    compiledPolicies.set(policy, rules);
+    return rules;
+  }
+
+  function ruleIdentity(url, policy) {
+    for (const rule of compiled(policy).identity) {
       if (!rule.hostPattern.test(url.hostname) || !rule.pathPattern.test(url.pathname)) continue;
       const id = url.pathname.replace(rule.pathPattern, rule.identity);
       // On a resource the rule identifies, query parameters are view state (a focused comment, a tab, tracking) unless
@@ -106,23 +115,28 @@ globalThis.linkReuseURLRules = (() => {
     } catch { return null; }
   }
 
-  // Microsoft Safe Links wraps links in Teams (checked by this page, which then redirects) and Outlook (checked by
-  // its server). Each forwards to its url parameter once the check passes.
-  const teamsSafeLinks = url => ['teams.public.onecdn.static.microsoft', 'statics.teams.cdn.office.net']
-    .includes(url.hostname) && /^\/evergreen-assets\/safelinks\/\d+\/atp-safelinks\.html$/.test(url.pathname);
-  const outlookSafeLinks = url => /^[a-z0-9]+\.safelinks\.protection\.outlook\.com$/.test(url.hostname);
+  // A link wrapper (linkWrappers) forwards to the link in one of its parameters once it has checked or counted the click.
+  const wrapperOf = (url, policy) => compiled(policy).wrappers.find(rule =>
+    rule.hostPattern.test(url.hostname) && rule.pathPattern.test(url.pathname));
 
-  function safeLinksTarget(url) {
-    const wrapper = teamsSafeLinks(url) || (outlookSafeLinks(url) && url.pathname === '/');
-    const targets = url.searchParams.getAll('url');
-    return url.protocol === 'https:' && wrapper && targets.length === 1 ? targets[0] : null;
+  // The one web address a wrapper's parameters hold. Two different ones are ambiguous, so neither is trusted. A wrapper
+  // may hold another (Teams wrapping a pasted Outlook link), which must lead somewhere itself; each one inside is
+  // shorter, which ends the unwrapping.
+  function wrappedTarget(url, policy) {
+    const plain = url.protocol === 'https:' && !url.port && !url.username && !url.password;
+    const rule = plain ? wrapperOf(url, policy) : undefined;
+    const links = new Set((rule?.parameters ?? []).flatMap(name => url.searchParams.getAll(name)).map(webAddress));
+    links.delete(null);
+    if (links.size !== 1) return null;
+    const [link] = links;
+    if (!wrapperPage(link, policy)) return link;
+    return link.length < url.href.length ? wrappedTarget(new URL(link), policy) : null;
   }
 
-  /** Whether an address is Safe Links' own, a wrapper or a check in progress, and so never where a link leads. */
-  function safeLinksPage(value) {
+  /** Whether an address is a link wrapper's own page (the wrapper, its check or its warning): never where a link leads. */
+  function wrapperPage(value, policy) {
     try {
-      const url = new URL(value);
-      return teamsSafeLinks(url) || outlookSafeLinks(url);
+      return wrapperOf(new URL(value), policy) !== undefined;
     } catch { return false; }
   }
 
@@ -132,7 +146,7 @@ globalThis.linkReuseURLRules = (() => {
       if (!['http:', 'https:'].includes(url.protocol) || url.port || url.username || url.password) return {};
       const scope = snowflakeScope(url);
       const bounded = typeof value === 'string' && new TextEncoder().encode(value).length <= policy.maxURLBytes;
-      const wraps = bounded ? webAddress(safeLinksTarget(url)) : null;
+      const wraps = bounded ? wrappedTarget(url, policy) : null;
       return {
         identity: mapsPlaceIdentity(url) || ruleIdentity(url, policy),
         scope,
@@ -145,5 +159,5 @@ globalThis.linkReuseURLRules = (() => {
     } catch { return {}; }
   }
 
-  return { normalizedKey, urlRules, fingerprint, safeLinksPage };
+  return { normalizedKey, urlRules, fingerprint, wrapperPage };
 })();

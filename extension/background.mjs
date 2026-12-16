@@ -92,8 +92,8 @@ const forTab = (tabId, work) => void Promise.all([ready, isPrivate(tabId)])
 function navigate(event, operation) {
   if (event.frameId !== 0 || event.documentLifecycle === 'prerender') return;
   forTab(event.tabId, ({ policy, bridge }) => {
-    // A navigation that starts at a Safe Links wrapper starts, for learning, where the wrapper forwards once checked:
-    // whatever that address redirects to is learned for it. The wrapper itself is never learned.
+    // A navigation that starts at a link wrapper starts, for learning, where the wrapper forwards: whatever that address
+    // redirects to is learned for it. The wrapper itself is never learned.
     const seen = operation === 'before' ? { ...event, url: urlRules(event.url, policy).wraps ?? event.url } : event;
     if (!allowsLearning(seen.url, policy)) {
       observer.remove(event.tabId);

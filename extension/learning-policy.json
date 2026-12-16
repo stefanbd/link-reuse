@@ -8,6 +8,15 @@
   "actionSegments": ["logout", "logoff", "signout", "signoff", "endsession", "logininitiateredirect"],
   "blockedPathSegments": ["login", "signin", "oauth", "oauth2", "authorize", "authorization", "callback", "sso", "saml", "password", "reset", "resetpassword", "passwordreset", "verify", "verification", "magiclink", "auth", "activate", "authentication"],
   "blockedHostPrefixes": ["accounts.", "login.", "signin.", "auth.", "sso.", "oauth."],
+  "linkWrappers": [
+    {"name": "teams-safe-links", "host": "teams\\.public\\.onecdn\\.static\\.microsoft|statics\\.teams\\.cdn\\.office\\.net", "path": "/evergreen-assets/safelinks/\\d+/atp-safelinks\\.html", "parameters": ["url"]},
+    {"name": "outlook-safe-links", "host": "[a-z0-9]+\\.safelinks\\.protection\\.outlook\\.com", "path": "/", "parameters": ["url"]},
+    {"name": "outlook-safe-links-pages", "host": "[a-z0-9]+\\.safelinks\\.protection\\.outlook\\.com", "path": "/.+", "parameters": []},
+    {"name": "google", "host": "www\\.google\\.com", "path": "/url", "parameters": ["url", "q"]},
+    {"name": "youtube", "host": "www\\.youtube\\.com", "path": "/redirect", "parameters": ["q"]},
+    {"name": "facebook", "host": "l\\.facebook\\.com|lm\\.facebook\\.com", "path": "/l\\.php", "parameters": ["u"]},
+    {"name": "facebook-warning", "host": "www\\.facebook\\.com", "path": "/flx/warn/?", "parameters": ["u"]}
+  ],
   "noiseQueryKeys": ["fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "yclid", "twclid", "ttclid", "igshid", "mceid", "mccid", "hsenc", "hsmi"],
   "noiseQueryPrefixes": ["utm_"],
   "identityRules": [

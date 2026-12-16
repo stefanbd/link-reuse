@@ -50,5 +50,5 @@ export function listChanged(previous, index, tab) {
 }
 
 /** What a page needs to compute a link's keys itself: the URL rules, without the learning limits. */
-export const pageRules = ({ maxURLBytes, noiseQueryKeys, noiseQueryPrefixes, identityRules }) =>
-  ({ maxURLBytes, noiseQueryKeys, noiseQueryPrefixes, identityRules });
+export const pageRules = ({ maxURLBytes, noiseQueryKeys, noiseQueryPrefixes, identityRules, linkWrappers }) =>
+  ({ maxURLBytes, noiseQueryKeys, noiseQueryPrefixes, identityRules, linkWrappers });

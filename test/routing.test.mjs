@@ -762,9 +762,21 @@ test('Slack hint extraction rejects other endpoints, malformed data and action o
   assert.deepEqual(await routeToTab(valid, new LiveLearning(policy), h.api), { result: 'opened' });
 });
 
-test('Safe Links wrappers from Teams and Outlook switch to the open page they wrap, and open the wrapper otherwise', async () => {
+test('link wrappers switch to the open page they wrap, and open the wrapper itself otherwise', async () => {
   const target = 'https://example.atlassian.net/wiki/spaces/TEAM/pages/42/Plan';
-  for (const url of [teamsLink(target), teamsLink(target, 'statics.teams.cdn.office.net', 1), outlookLink(target)]) {
+  const link = encodeURIComponent(target);
+  const wrappers = [
+    teamsLink(target), teamsLink(target, 'statics.teams.cdn.office.net', 1), outlookLink(target),
+    `https://www.google.com/url?sa=t&rct=j&q=&esrc=s&source=web&url=${link}&usg=example`,
+    `https://www.google.com/url?q=${link}&sa=D&source=editors&ust=1&usg=example`,
+    `https://www.youtube.com/redirect?event=video_description&redir_token=example&q=${link}&v=example`,
+    `https://l.facebook.com/l.php?u=${link}&h=example`,
+    `https://www.facebook.com/flx/warn/?u=${link}&h=example`,
+  ];
+  // A wrapper inside a wrapper: an Outlook link to a Google Docs link, pasted into Teams.
+  const docs = wrappers[4];
+  wrappers.push(outlookLink(docs), teamsLink(outlookLink(docs)));
+  for (const url of wrappers) {
     const learning = new LiveLearning(policy);
     const h = browser([{ url: 'https://example.test/other', active: true }, { url: target + '?utm_source=teams' }]);
     assert.deepEqual(await routeToTab(url, learning, h.api), { result: 'focused' }, url);
@@ -773,33 +785,61 @@ test('Safe Links wrappers from Teams and Outlook switch to the open page they wr
     assert.deepEqual(await routeToTab(url, learning, unmatched.api), { result: 'opened' });
     assert.equal(unmatched.calls.find(call => call[0] === 'create')[1].url, url);
   }
-  // A tab still on a Safe Links page hasn't reached what it checks.
-  const checking = browser([{ url: outlookLink(target) }, { url: teamsLink(target) },
-    { url: 'https://teams.public.onecdn.static.microsoft/evergreen-assets/safelinks/2/atp-safelinks.html' }]);
-  assert.deepEqual(await routeToTab(target, new LiveLearning(policy), checking.api), { result: 'opened' });
+  // A tab still on a wrapper's own page (its check or warning) hasn't reached the page it wraps.
+  for (const url of [target, teamsLink(outlookLink(docs))]) {
+    const checking = browser([...wrappers, 'https://eur02.safelinks.protection.outlook.com/warning',
+      'https://teams.public.onecdn.static.microsoft/evergreen-assets/safelinks/2/atp-safelinks.html'].map(url => ({ url })));
+    assert.deepEqual(await routeToTab(url, new LiveLearning(policy), checking.api), { result: 'opened' }, url);
+  }
 });
 
-test('Safe Links extraction rejects other hosts and paths, plain http, repeated or missing targets and sign-out targets', async () => {
+test('only listed wrappers forward: other hosts and paths, plain http, ambiguous or missing links and sign-out links open as they are', async () => {
   const target = 'https://example.test/item';
+  const link = encodeURIComponent(target), other = encodeURIComponent('https://example.test/other');
   const teams = teamsLink(target), mail = outlookLink(target);
   const cases = [
     teams.replace('https:', 'http:'),
     teams.replace('.microsoft/', '.microsoft.example.test/'),
     teams.replace('/safelinks/2/', '/safelinks/latest/'),
     teams.replace('atp-safelinks.html', 'atp-safelinks.htm'),
-    teams + '&url=' + encodeURIComponent(target),
+    teams + '&url=' + other,
     teams.replace('?url=', '?link='),
     mail.replace('.com/?', '.com/redirect?'),
     mail.replace('eur02.', 'eur02.example.'),
     mail.replace('.outlook.com/', '.outlook.com.example.test/'),
+    `https://www.google.com/url?q=${link}&url=${other}`,
+    'https://www.google.com/url?q=example+search',
     teamsLink('https://example.test/logout'),
     teamsLink('javascript:alert(1)'),
     teamsLink('not a link'),
+    // Pages that carry an address without going there: a search, a share button, a translation.
+    `https://www.google.com/search?q=${link}`,
+    `https://www.facebook.com/sharer/sharer.php?u=${link}`,
+    `https://translate.google.com/translate?u=${link}`,
+    `https://www.youtube.com/watch?v=example&q=${link}`,
   ];
   for (const url of cases) {
     const h = browser([{ url: target }, { url: 'https://example.test/logout' }]);
     assert.deepEqual(await routeToTab(url, new LiveLearning(policy), h.api), { result: 'opened' }, url);
     assert.equal(h.calls.find(call => call[0] === 'create')[1].url, url);
+  }
+  // A wrapper inside a wrapper must lead somewhere itself; one that doesn't is no destination, even with a tab on it.
+  const unresolved = [`https://www.google.com/url?q=${link}&url=${other}`, `https://www.google.com:8443/url?q=${link}`];
+  for (const inner of unresolved) {
+    const h = browser([{ url: target }, ...unresolved.map(url => ({ url }))]);
+    assert.deepEqual(await routeToTab(outlookLink(inner), new LiveLearning(policy), h.api), { result: 'opened' }, inner);
+  }
+});
+
+test('a malformed link wrapper entry is skipped and the others still apply', async () => {
+  const target = 'https://example.test/item';
+  const custom = { ...policy, linkWrappers: [{ name: 'bad', host: '[', path: '/out', parameters: ['u'] },
+    { name: 'loose', host: 'go\\.example\\.test', path: '/go', parameters: 'u' },
+    { name: 'good', host: 'go\\.example\\.test', path: '/out', parameters: ['u'] }] };
+  for (const [url, result] of [[`https://go.example.test/out?u=${encodeURIComponent(target)}`, 'focused'],
+    [`https://go.example.test/go?u=${encodeURIComponent(target)}`, 'opened']]) {
+    const h = browser([{ url: 'https://example.test/other', active: true }, { url: target }]);
+    assert.deepEqual(await routeToTab(url, new LiveLearning(custom), h.api), { result }, url);
   }
 });
 
@@ -1160,7 +1200,7 @@ test('only pages that are showing get their lists, and only when their list chan
   await settle();
   // A started background sends each showing page its list, on every site; hidden and sleeping tabs are never contacted.
   assert.deepEqual(lists(), [[1, prints(b, c, d)], [3, prints(a, b, d)]]);
-  assert.ok(messages.every(([, message, options]) => options.frameId === 0 && message.rules.identityRules));
+  assert.ok(messages.every(([, message, options]) => options.frameId === 0 && message.rules.identityRules && message.rules.linkWrappers));
   // Nothing changed: no messages, however many passes.
   messages.length = 0;
   for (let i = 0; i < 3; i++) { bridge.changed(); await settle(); }
