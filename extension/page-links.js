@@ -41,7 +41,8 @@
     const { normalizedKey, urlRules, fingerprint } = globalThis.linkReuseURLRules;
     const keys = value => [value, normalizedKey(value, rules), urlRules(value, rules).identity]
       .filter(Boolean).map(fingerprint);
-    const link = keys(url), here = keys(location.href);
+    // A wrapped or hinted link looks for its destination, as the background does; the click still loads the link.
+    const link = keys(urlRules(url, rules).target ?? url), here = keys(location.href);
     return !link.some(key => here.includes(key)) && link.some(key => reuseKeys.has(key));
   }
 

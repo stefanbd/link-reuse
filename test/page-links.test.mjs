@@ -176,6 +176,20 @@ test('a link matches by the same keys the background uses: normalized URL or ide
   }
 });
 
+test('a plain Safe Links link switches to the page it wraps, and the link itself is what loads if none is open', async () => {
+  const target = 'https://example.test/item';
+  const href = 'https://eur02.safelinks.protection.outlook.com/?url=' + encodeURIComponent(target) +
+    '&data=example&sdata=example&reserved=0';
+  const h = harness({ keys: [target] });
+  await settle();
+  assert.equal(h.click({ href }).cancelled, true);
+  assert.equal(h.sent[0].url, href);
+  const elsewhere = harness({ keys: ['https://example.test/other'] });
+  await settle();
+  assert.equal(elsewhere.click({ href }).cancelled, undefined);
+  assert.deepEqual(elsewhere.sent, []);
+});
+
 test('the switch has no time limit; only an answer that nothing changed loads the link here', async () => {
   // However long a slow browser takes, nothing happens until the answer.
   let answer;

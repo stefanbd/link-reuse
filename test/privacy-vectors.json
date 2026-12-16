@@ -32,5 +32,11 @@
   {"url":"https://example.test/next?to=%2Faccount%2Fsign-out", "allowed":false, "reusable":false},
   {"url":"https://example.test/wp-login.php?action=logout", "allowed":false, "reusable":false},
   {"url":"https://id.example.test/oidc/end_session?id_token_hint=abc", "allowed":false, "reusable":false},
-  {"url":"https://example.test/app#!access_token=abc", "allowed":false, "reusable":true}
+  {"url":"https://example.test/app#!access_token=abc", "allowed":false, "reusable":true},
+  {"url":"https://teams.public.onecdn.static.microsoft/evergreen-assets/safelinks/2/atp-safelinks.html?url=https%3A%2F%2Fexample.test%2Fitem&locale=en-gb&pc=example", "allowed":false, "reusable":true},
+  {"url":"https://teams.public.onecdn.static.microsoft/evergreen-assets/safelinks/2/atp-safelinks.html", "allowed":false, "reusable":true},
+  {"url":"https://eur02.safelinks.protection.outlook.com/?url=https%3A%2F%2Fexample.test%2Fitem&data=example&sdata=example&reserved=0", "allowed":false, "reusable":true},
+  {"url":"https://eur02.safelinks.protection.outlook.com/?url=https%3A%2F%2Fexample.test%2Fitem&data=example", "allowed":false, "reusable":true},
+  {"url":"https://eur02.safelinks.protection.outlook.com/warning", "allowed":false, "reusable":true},
+  {"url":"https://github.com/example/safelinks/issues/1", "allowed":true, "reusable":true}
 ]

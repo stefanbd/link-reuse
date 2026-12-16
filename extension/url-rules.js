@@ -98,20 +98,52 @@ globalThis.linkReuseURLRules = (() => {
       typeof target === 'string' ? target : null;
   }
 
+  // An http(s) address as the browser writes it, or null.
+  function webAddress(value) {
+    try {
+      const url = new URL(value);
+      return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+    } catch { return null; }
+  }
+
+  // Microsoft Safe Links wraps links in Teams (checked by this page, which then redirects) and Outlook (checked by
+  // its server). Each forwards to its url parameter once the check passes.
+  const teamsSafeLinks = url => ['teams.public.onecdn.static.microsoft', 'statics.teams.cdn.office.net']
+    .includes(url.hostname) && /^\/evergreen-assets\/safelinks\/\d+\/atp-safelinks\.html$/.test(url.pathname);
+  const outlookSafeLinks = url => /^[a-z0-9]+\.safelinks\.protection\.outlook\.com$/.test(url.hostname);
+
+  function safeLinksTarget(url) {
+    const wrapper = teamsSafeLinks(url) || (outlookSafeLinks(url) && url.pathname === '/');
+    const targets = url.searchParams.getAll('url');
+    return url.protocol === 'https:' && wrapper && targets.length === 1 ? targets[0] : null;
+  }
+
+  /** Whether an address is Safe Links' own, a wrapper or a check in progress, and so never where a link leads. */
+  function safeLinksPage(value) {
+    try {
+      const url = new URL(value);
+      return teamsSafeLinks(url) || outlookSafeLinks(url);
+    } catch { return false; }
+  }
+
   function urlRules(value, policy) {
     try {
       const url = new URL(value);
       if (!['http:', 'https:'].includes(url.protocol) || url.port || url.username || url.password) return {};
       const scope = snowflakeScope(url);
       const bounded = typeof value === 'string' && new TextEncoder().encode(value).length <= policy.maxURLBytes;
+      const wraps = bounded ? webAddress(safeLinksTarget(url)) : null;
       return {
         identity: mapsPlaceIdentity(url) || ruleIdentity(url, policy),
         scope,
         entry: scope && bounded && snowflakeEntry(url) ? scope : null,
-        target: bounded ? slackTarget(url) : null,
+        // Where to look for an open tab instead. Only a wrapper's own server or page goes there (wraps); a Slack
+        // sign-in hint is an unverified claim.
+        target: bounded ? webAddress(slackTarget(url)) ?? wraps : null,
+        wraps,
       };
     } catch { return {}; }
   }
 
-  return { normalizedKey, urlRules, fingerprint };
+  return { normalizedKey, urlRules, fingerprint, safeLinksPage };
 })();

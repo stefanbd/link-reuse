@@ -1,6 +1,7 @@
 import { RedirectObserver } from './observer.mjs';
 import { canonicalDestination } from './canonical.mjs';
 import { allowsLearning } from './learning.mjs';
+import { urlRules } from './url-rules.mjs';
 import { BrowserBridge } from './browser-bridge.mjs';
 import { isSafari, prepareNative } from './native-port.mjs';
 import { permittedTabs } from './matching.mjs';
@@ -91,12 +92,15 @@ const forTab = (tabId, work) => void Promise.all([ready, isPrivate(tabId)])
 function navigate(event, operation) {
   if (event.frameId !== 0 || event.documentLifecycle === 'prerender') return;
   forTab(event.tabId, ({ policy, bridge }) => {
-    if (!allowsLearning(event.url, policy)) {
+    // A navigation that starts at a Safe Links wrapper starts, for learning, where the wrapper forwards once checked:
+    // whatever that address redirects to is learned for it. The wrapper itself is never learned.
+    const seen = operation === 'before' ? { ...event, url: urlRules(event.url, policy).wraps ?? event.url } : event;
+    if (!allowsLearning(seen.url, policy)) {
       observer.remove(event.tabId);
       bridge.changed();
       return;
     }
-    bridge.observe(redirects(observer[operation](event) ?? []));
+    bridge.observe(redirects(observer[operation](seen) ?? []));
     const sameDocument = { documentId: event.documentId };
     // Without transition qualifiers, the new document's referrer is what confirms a client-side redirect.
     if (operation === 'committed' && withoutHistoryEvents && observer.tabs.get(event.tabId)?.redirectFrom) {

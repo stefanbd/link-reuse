@@ -22,6 +22,15 @@ function slackLink(target, extra = {}) {
   return 'https://slack.com/openid/connect/login_initiate_redirect?login_hint=' + hint;
 }
 
+function teamsLink(target, host = 'teams.public.onecdn.static.microsoft', version = 2) {
+  return `https://${host}/evergreen-assets/safelinks/${version}/atp-safelinks.html?url=${encodeURIComponent(target)}` +
+    '&locale=en-gb&dest=https%3A%2F%2Fteams.microsoft.com%2Fapi%2Fmt%2Femea%2Fbeta%2Fatpsafelinks%2Fgeturlreputationsitev2%2F&pc=example';
+}
+
+function outlookLink(target) {
+  return `https://eur02.safelinks.protection.outlook.com/?url=${encodeURIComponent(target)}&data=example&sdata=example&reserved=0`;
+}
+
 function browser(initial, windows = [{ id: 1, focused: true }], lastFocusedId = windows[0]?.id) {
   const tabs = initial.map((tab, index) => ({ id: index + 1, index, windowId: 1, status: 'complete', incognito: false, ...tab }));
   const calls = [];
@@ -406,6 +415,18 @@ for (const mode of ['win', 'mac', 'safari']) test(`the ${mode} background restor
     const send = message => new Promise(resolve => chrome.runtime.onMessage.emit(message, fromPage, resolve));
     assert.deepEqual(await send({ type: 'page-link', url: 'https://example.test/short', active: false }), { result: 'focused' });
     assert.equal(h.tabs.length, 1);
+    // A navigation from an Outlook wrapper is learned for the address it wraps; no Safe Links address is ever stored.
+    const wrapped = 'https://example.test/wrapped';
+    chrome.webNavigation.onBeforeNavigate.emit({ frameId: 0, tabId: 1, url: outlookLink(wrapped) });
+    chrome.webNavigation.onCommitted.emit({ frameId: 0, tabId: 1, url: h.tabs[0].url, documentId: 'mail',
+      transitionQualifiers: ['server_redirect'] });
+    chrome.webNavigation.onBeforeNavigate.emit({ frameId: 0, tabId: 1, url: teamsLink(wrapped) });
+    chrome.webNavigation.onCommitted.emit({ frameId: 0, tabId: 1, url: teamsLink(wrapped), documentId: 'check',
+      transitionQualifiers: [] });
+    await new Promise(setImmediate);
+    await new Promise(setImmediate);
+    assert.ok(saved.learning.some(record => record.source === wrapped && record.destination === h.tabs[0].url));
+    assert.equal(JSON.stringify(saved.learning).includes('safelinks'), false);
     h.tabs.length = 0;
     chrome.tabs.onRemoved.emit(1);
     await new Promise(setImmediate);
@@ -739,6 +760,47 @@ test('Slack hint extraction rejects other endpoints, malformed data and action o
   }
   const h = browser([{ url: target, incognito: true }]);
   assert.deepEqual(await routeToTab(valid, new LiveLearning(policy), h.api), { result: 'opened' });
+});
+
+test('Safe Links wrappers from Teams and Outlook switch to the open page they wrap, and open the wrapper otherwise', async () => {
+  const target = 'https://example.atlassian.net/wiki/spaces/TEAM/pages/42/Plan';
+  for (const url of [teamsLink(target), teamsLink(target, 'statics.teams.cdn.office.net', 1), outlookLink(target)]) {
+    const learning = new LiveLearning(policy);
+    const h = browser([{ url: 'https://example.test/other', active: true }, { url: target + '?utm_source=teams' }]);
+    assert.deepEqual(await routeToTab(url, learning, h.api), { result: 'focused' }, url);
+    assert.deepEqual(h.calls.filter(call => call[0] === 'focus').map(call => call[1]), [2]);
+    const unmatched = browser([{ url: 'https://example.atlassian.net/wiki/spaces/TEAM/pages/43/Other' }]);
+    assert.deepEqual(await routeToTab(url, learning, unmatched.api), { result: 'opened' });
+    assert.equal(unmatched.calls.find(call => call[0] === 'create')[1].url, url);
+  }
+  // A tab still on a Safe Links page hasn't reached what it checks.
+  const checking = browser([{ url: outlookLink(target) }, { url: teamsLink(target) },
+    { url: 'https://teams.public.onecdn.static.microsoft/evergreen-assets/safelinks/2/atp-safelinks.html' }]);
+  assert.deepEqual(await routeToTab(target, new LiveLearning(policy), checking.api), { result: 'opened' });
+});
+
+test('Safe Links extraction rejects other hosts and paths, plain http, repeated or missing targets and sign-out targets', async () => {
+  const target = 'https://example.test/item';
+  const teams = teamsLink(target), mail = outlookLink(target);
+  const cases = [
+    teams.replace('https:', 'http:'),
+    teams.replace('.microsoft/', '.microsoft.example.test/'),
+    teams.replace('/safelinks/2/', '/safelinks/latest/'),
+    teams.replace('atp-safelinks.html', 'atp-safelinks.htm'),
+    teams + '&url=' + encodeURIComponent(target),
+    teams.replace('?url=', '?link='),
+    mail.replace('.com/?', '.com/redirect?'),
+    mail.replace('eur02.', 'eur02.example.'),
+    mail.replace('.outlook.com/', '.outlook.com.example.test/'),
+    teamsLink('https://example.test/logout'),
+    teamsLink('javascript:alert(1)'),
+    teamsLink('not a link'),
+  ];
+  for (const url of cases) {
+    const h = browser([{ url: target }, { url: 'https://example.test/logout' }]);
+    assert.deepEqual(await routeToTab(url, new LiveLearning(policy), h.api), { result: 'opened' }, url);
+    assert.equal(h.calls.find(call => call[0] === 'create')[1].url, url);
+  }
 });
 
 test('window recency ignores delayed older focus observations and discards closed windows', () => {

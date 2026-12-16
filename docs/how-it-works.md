@@ -44,12 +44,15 @@ Matching never guesses from an address's shape, such as a shared ID or one path 
 sandbox, a language or another tenant is a different page. Rules and learning are the only ways two different addresses
 match.
 
-Three formats need more than a regular expression and live in `extension/url-rules.js`:
+Four formats need more than a regular expression and live in `extension/url-rules.js`:
 
 - Google Maps place IDs
 - Snowflake account landing pages, which can focus an open Snowsight tab for the same account
 - Slack sign-in links, whose destination hint is used only to look up a tab; it is never trusted for sign-in or
   navigation
+- Microsoft Safe Links wrappers from Teams and Outlook, which look up the page they wrap, from other apps and on pages
+  alike. Without a match the wrapper itself opens, so Safe Links still checks the link. A navigation that starts at a
+  wrapper is learned as starting at the page it wraps, so a page that redirects onward is found next time too.
 
 ## Learning
 
@@ -67,8 +70,9 @@ two selectors of one rule-identified resource (a Jira issue with and without `se
 never joins what a rule keeps apart. Restored records are checked against open
 tabs before use, once the browser lists a web page: a starting browser starts its extensions before it restores its
 windows, and then restores them all at once, so a new tab page alone isn't the restored session. Sign-in and
-authentication pages (`blockedPathSegments`, `blockedHostPrefixes`), addresses carrying tokens and private windows are
-never learned: a redirect through a sign-in page is a passing state, not where an address leads. Nothing is synced.
+authentication pages (`blockedPathSegments`, `blockedHostPrefixes`), Safe Links pages, addresses carrying tokens and
+private windows are never learned: a redirect through a sign-in page or a link check is a passing state, not where an
+address leads. Nothing is synced.
 
 Private browsing is invisible to Link Reuse: its page scripts do nothing in a private window, and the background ignores
 private tabs' messages and navigation. Chromium never runs the extension there; Safari can, so there each tab is checked
@@ -195,6 +199,9 @@ keeps failing can't spin. Finding connections never stops a process.
 - **Edge restoring its session.** A link that arrives while Edge is still starting can open a tab before Edge restores
   the previous session, which may bring back a tab for the same page. Edge starts extensions before it restores windows
   and gives no event for the restore being done.
+- **A second click during a link check.** Teams checks a wrapped link in the new tab, which shows Safe Links' own
+  address for about a second before it redirects. A second click on that link meanwhile opens another tab, as with any
+  page that redirects itself before it has been learned.
 - **A Chromium browser whose extension never connects** (for example, enabled only in a profile that isn't open) holds
   its links until it connects or quits. The extension's `!` badge shows the reason where the extension runs.
 - **Safari not answering.** If Safari's extension is enabled but never connects, a Safari link waits until it does

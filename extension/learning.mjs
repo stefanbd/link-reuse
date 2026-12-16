@@ -1,3 +1,5 @@
+import { safeLinksPage } from './url-rules.mjs';
+
 // Query names and path segments compare without case, hyphens or underscores.
 const comparable = value => value.toLowerCase().replace(/[-_]/g, '');
 
@@ -28,10 +30,11 @@ export function allowsReuse(value, policy) {
 
 /**
  * Whether a URL may be learned, which stores it, or fingerprinted for pages, which could test guesses at a short code
- * in it: never a sign-in or authentication page, an address carrying a credential, or one keeping state in its fragment.
+ * in it: never a sign-in or authentication page, a Safe Links page, an address carrying a credential, or one keeping
+ * state in its fragment.
  */
 export function allowsLearning(value, policy) {
-  if (!allowsReuse(value, policy)) return false;
+  if (!allowsReuse(value, policy) || safeLinksPage(value)) return false;
   const { url, path, fragment } = parts(value, policy);
   if (policy.blockedHostPrefixes.some(prefix => url.hostname.startsWith(prefix))) return false;
   if (hasSegment(path, policy.blockedPathSegments)) return false;
