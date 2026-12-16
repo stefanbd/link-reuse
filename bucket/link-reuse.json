@@ -1,11 +1,11 @@
 {
-  "version": "0.1.36",
+  "version": "0.1.37",
   "description": "Reuse an existing browser tab before opening an external web link.",
   "homepage": "https://github.com/stefanbd/link-reuse",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/stefanbd/link-reuse/releases/download/windows-v0.1.36/link-reuse-windows-x64-0.1.36.zip",
-      "hash": "1e156aceb12fa0d6d624c8df61da4a07e4896cadb4241b91753bb2db2bc48ecc"
+      "url": "https://github.com/stefanbd/link-reuse/releases/download/windows-v0.1.37/link-reuse-windows-x64-0.1.37.zip",
+      "hash": "dfef2ed828b3778e5ecc5cf38cccde140dfac20dd3e6a8b213dac2fcc10b482b"
     }
   },
   "bin": [
