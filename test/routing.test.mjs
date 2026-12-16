@@ -772,6 +772,11 @@ test('link wrappers switch to the open page they wrap, and open the wrapper itse
     `https://www.youtube.com/redirect?event=video_description&redir_token=example&q=${link}&v=example`,
     `https://l.facebook.com/l.php?u=${link}&h=example`,
     `https://www.facebook.com/flx/warn/?u=${link}&h=example`,
+    `https://l.messenger.com/l.php?u=${link}&h=example`,
+    `https://l.instagram.com/?u=${link}&e=example`,
+    `https://www.linkedin.com/safety/go/?url=${link}&trk=example`,
+    `https://go.bsky.app/redirect?u=${link}`,
+    `https://www.amazon.co.uk/gp/r.html?C=example&R=example&T=C&U=${link}&H=example`,
   ];
   // A wrapper inside a wrapper: an Outlook link to a Google Docs link, pasted into Teams.
   const docs = wrappers[4];

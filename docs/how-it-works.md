@@ -54,8 +54,9 @@ Three formats need more than a regular expression and live in `extension/url-rul
 ### Link wrappers
 
 Some services hand out a link inside an address of their own, which checks or counts the click and then forwards to
-it: Microsoft Safe Links in Teams and Outlook, Google's `/url` (search results, Gmail, Docs), YouTube's `/redirect` and
-Facebook's `l.php`. Every click gets a new address, so no tab shows it and learning can't recognise it next time.
+it: Microsoft Safe Links in Teams and Outlook, Google's `/url` (search results, Gmail, Docs), YouTube, Facebook,
+Messenger, Instagram, LinkedIn, Bluesky and Amazon's emails. Every click gets a new address, so no tab shows it and
+learning can't recognise it next time.
 
 `linkWrappers` in `extension/learning-policy.json` lists them: `{name, host, path, parameters}`, with `host` and `path`
 matched against the whole host and path as in site rules. A wrapper looks up the one web address its listed parameters

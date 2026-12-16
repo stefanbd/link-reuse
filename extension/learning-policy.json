@@ -15,7 +15,12 @@
     {"name": "google", "host": "www\\.google\\.com", "path": "/url", "parameters": ["url", "q"]},
     {"name": "youtube", "host": "www\\.youtube\\.com", "path": "/redirect", "parameters": ["q"]},
     {"name": "facebook", "host": "l\\.facebook\\.com|lm\\.facebook\\.com", "path": "/l\\.php", "parameters": ["u"]},
-    {"name": "facebook-warning", "host": "www\\.facebook\\.com", "path": "/flx/warn/?", "parameters": ["u"]}
+    {"name": "facebook-warning", "host": "www\\.facebook\\.com", "path": "/flx/warn/?", "parameters": ["u"]},
+    {"name": "messenger", "host": "l\\.messenger\\.com", "path": "/l\\.php", "parameters": ["u"]},
+    {"name": "instagram", "host": "l\\.instagram\\.com", "path": "/", "parameters": ["u"]},
+    {"name": "linkedin", "host": "www\\.linkedin\\.com", "path": "/safety/go/?", "parameters": ["url"]},
+    {"name": "bluesky", "host": "go\\.bsky\\.app", "path": "/redirect", "parameters": ["u"]},
+    {"name": "amazon-email", "host": "www\\.amazon\\.co\\.uk|www\\.amazon\\.com", "path": "/gp/[fr]\\.html", "parameters": ["U"]}
   ],
   "noiseQueryKeys": ["fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "yclid", "twclid", "ttclid", "igshid", "mceid", "mccid", "hsenc", "hsmi"],
   "noiseQueryPrefixes": ["utm_"],
